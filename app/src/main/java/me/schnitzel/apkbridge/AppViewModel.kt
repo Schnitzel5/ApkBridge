@@ -11,6 +11,7 @@ class AppViewModel : ViewModel() {
     var apkName = ""
     var updateResponse by mutableStateOf("")
     var updateText by mutableStateOf("")
+    var status by mutableStateOf("Stopped")
     var showNewUpdate by mutableStateOf(false)
     var logLines = mutableStateListOf("[LOGGER]")
 

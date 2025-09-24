@@ -65,7 +65,7 @@ fun MainScreen(
         )
         ServerContent(
             navController = navController,
-            context = context, addressText = model.addressText
+            context = context, model = model
         )
     }
 }
@@ -81,39 +81,38 @@ fun Greeting(name: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ServerContent(navController: NavHostController, context: Context, addressText: String) {
+fun ServerContent(navController: NavHostController, context: Context, model: AppViewModel) {
     val uriHandler = LocalUriHandler.current
     val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    var status by rememberSaveable { mutableStateOf("Stopped") }
     var addressButton by rememberSaveable { mutableStateOf("Show Server IP") }
     Column(modifier = Modifier.padding(16.dp)) {
         Text(
-            text = "State: $status",
+            text = "State: ${model.status}",
             modifier = Modifier.padding(bottom = 8.dp),
             style = MaterialTheme.typography.bodyMedium
         )
-        if (status != "Running") {
+        if (model.status != "Running") {
             Button(
                 onClick = {
-                    status = "Starting..."
+                    model.status = "Starting..."
                     Intent(context.applicationContext, WebService::class.java).also {
                         it.action = WebService.Actions.START.toString()
                         context.applicationContext.startService(it)
-                        status = "Running"
+                        model.status = "Running"
                     }
                     Toast.makeText(context, "Starting server...", Toast.LENGTH_SHORT).show()
                 },
                 modifier = Modifier.padding(bottom = 16.dp),
             ) { Text("Start server") }
         }
-        if (status != "Stopped") {
+        if (model.status != "Stopped") {
             Button(
                 onClick = {
-                    status = "Stopping..."
+                    model.status = "Stopping..."
                     Intent(context.applicationContext, WebService::class.java).also {
                         it.action = WebService.Actions.STOP.toString()
                         context.applicationContext.startService(it)
-                        status = "Stopped"
+                        model.status = "Stopped"
                     }
                     Toast.makeText(context, "Stopping server...", Toast.LENGTH_SHORT).show()
                 },
@@ -121,7 +120,7 @@ fun ServerContent(navController: NavHostController, context: Context, addressTex
             ) { Text("Stop server") }
         }
         Text(
-            text = "Server IP: ${if (addressButton == "Show Server IP") "*.*.*.*" else addressText}",
+            text = "Server IP: ${if (addressButton == "Show Server IP") "*.*.*.*" else model.addressText}",
             modifier = Modifier.padding(bottom = 8.dp),
             style = MaterialTheme.typography.bodyMedium
         )
@@ -133,7 +132,7 @@ fun ServerContent(navController: NavHostController, context: Context, addressTex
         ) { Text(addressButton) }
         Button(
             onClick = {
-                val data = ClipData.newPlainText("text", addressText)
+                val data = ClipData.newPlainText("text", model.addressText)
                 clipboardManager.setPrimaryClip(data)
                 Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
             },

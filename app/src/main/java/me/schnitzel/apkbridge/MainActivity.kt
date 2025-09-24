@@ -2,9 +2,11 @@ package me.schnitzel.apkbridge
 
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.annotation.SuppressLint
+import android.app.AlarmManager
 import android.app.DownloadManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -29,6 +31,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import me.schnitzel.apkbridge.ui.theme.ApkBridgeTheme
+import me.schnitzel.apkbridge.web.service.WebService
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.OkHttpClient
@@ -37,6 +40,7 @@ import okhttp3.Response
 import okio.IOException
 import uy.kohesive.injekt.Injekt
 import java.io.File
+import kotlin.system.exitProcess
 
 @JvmField
 var pm: PackageManager? = null
@@ -107,6 +111,33 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("RestrictedApi")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        if (intent.getBooleanExtra("restartWeb", false)) {
+            Intent(applicationContext, WebService::class.java).also {
+                it.action = WebService.Actions.START.toString()
+                applicationContext.startService(it)
+                model.status = "Running"
+            }
+        }
+
+        val tempIntent = Intent(intent)
+        tempIntent.putExtra("restartWeb", true)
+
+        val intent = PendingIntent.getActivity(
+            baseContext,
+            0,
+            tempIntent,
+            PendingIntent.FLAG_IMMUTABLE
+        )
+
+        Thread.setDefaultUncaughtExceptionHandler { _, _ ->
+            val mgr = getSystemService(
+                ALARM_SERVICE
+            ) as AlarmManager
+            mgr[AlarmManager.RTC, System.currentTimeMillis() + 2000] = intent
+            exitProcess(2)
+        }
+
         instance = this
         preferenceManager = PreferenceManager(applicationContext)
         Injekt.importModule(AppModule(this))
@@ -120,8 +151,7 @@ class MainActivity : ComponentActivity() {
             "ApkBridge Service Channel",
             NotificationManager.IMPORTANCE_DEFAULT
         )
-        val notificationManager =
-            getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.createNotificationChannel(channel)
 
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
@@ -178,8 +208,7 @@ class MainActivity : ComponentActivity() {
     private fun askNotificationPermission(requestPermission: ActivityResultLauncher<String>) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(
-                    this,
-                    POST_NOTIFICATIONS
+                    this, POST_NOTIFICATIONS
                 ) != PackageManager.PERMISSION_GRANTED
             ) {
                 requestPermission.launch(POST_NOTIFICATIONS)
@@ -188,7 +217,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun checkUpdate(context: Context, client: OkHttpClient) {
-        makeGetRequest(client,
+        makeGetRequest(
+            client,
             "https://github.com/Schnitzel5/ApkBridge/releases/latest",
             object : Callback {
                 override fun onResponse(call: Call, response: Response) {
@@ -235,8 +265,7 @@ class MainActivity : ComponentActivity() {
                 val title =
                     Regex(">.+?\\.apk<").find(res)?.value?.removeSurrounding(">", "<") ?: return
                 val request = DownloadManager.Request(Uri.parse("https://github.com/$apkLink"))
-                val downloadManager =
-                    context.getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+                val downloadManager = context.getSystemService(DOWNLOAD_SERVICE) as DownloadManager
                 model.apkName = title
                 request.setTitle(title)
                 request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
