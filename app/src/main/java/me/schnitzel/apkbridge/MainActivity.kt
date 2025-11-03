@@ -2,11 +2,9 @@ package me.schnitzel.apkbridge
 
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.annotation.SuppressLint
-import android.app.AlarmManager
 import android.app.DownloadManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -18,6 +16,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -40,7 +40,6 @@ import okhttp3.Response
 import okio.IOException
 import uy.kohesive.injekt.Injekt
 import java.io.File
-import kotlin.system.exitProcess
 
 @JvmField
 var pm: PackageManager? = null
@@ -120,22 +119,22 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        val tempIntent = Intent(intent)
-        tempIntent.putExtra("restartWeb", true)
-
-        val intent = PendingIntent.getActivity(
-            baseContext,
-            0,
-            tempIntent,
-            PendingIntent.FLAG_IMMUTABLE
-        )
+        Handler(Looper.getMainLooper()).postDelayed({
+            val pm = applicationContext.packageManager
+            val tempIntent = pm.getLaunchIntentForPackage(applicationContext.packageName)
+            val intent = Intent.makeRestartActivityTask(tempIntent?.component)
+            intent.putExtra("restartWeb", true)
+            applicationContext.startActivity(intent)
+            Runtime.getRuntime().exit(0)
+        }, 900_000)
 
         Thread.setDefaultUncaughtExceptionHandler { _, _ ->
-            val mgr = getSystemService(
-                ALARM_SERVICE
-            ) as AlarmManager
-            mgr[AlarmManager.RTC, System.currentTimeMillis() + 2000] = intent
-            exitProcess(2)
+            val pm = applicationContext.packageManager
+            val tempIntent = pm.getLaunchIntentForPackage(applicationContext.packageName)
+            val intent = Intent.makeRestartActivityTask(tempIntent?.component)
+            intent.putExtra("restartWeb", true)
+            applicationContext.startActivity(intent)
+            Runtime.getRuntime().exit(0)
         }
 
         instance = this

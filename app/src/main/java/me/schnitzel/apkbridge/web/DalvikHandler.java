@@ -58,7 +58,6 @@ import fi.iki.elonen.router.RouterNanoHTTPD;
 import kotlin.coroutines.Continuation;
 import kotlin.coroutines.EmptyCoroutineContext;
 import kotlinx.coroutines.BuildersKt;
-import me.schnitzel.apkbridge.LogLevel;
 import me.schnitzel.apkbridge.MainActivity;
 import me.schnitzel.apkbridge.MainActivityKt;
 import keiyoushi.utils.PreferencesKt;
@@ -105,11 +104,12 @@ public class DalvikHandler extends RouterNanoHTTPD.GeneralHandler {
                 try (NanoHTTPD.Response response = resolve(loader, file, data, mapper)) {
                     return response;
                 } finally {
-                    file.delete();
+                    if (file.exists()) {
+                        file.delete();
+                    }
                 }
             } catch (IOException | NanoHTTPD.ResponseException | InterruptedException e) {
                 System.err.println(e.getMessage());
-                MainActivityKt.log(e.getMessage(), LogLevel.ERROR);
                 return newFixedLengthResponse(NanoHTTPD.Response.Status.INTERNAL_ERROR, MIME_PLAINTEXT, "");
             } finally {
                 if (file != null && file.exists()) {
@@ -228,7 +228,6 @@ public class DalvikHandler extends RouterNanoHTTPD.GeneralHandler {
                 return newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "application/json", mapper.writeValueAsString(obj));
             } catch (IOException e) {
                 System.err.println(e.getMessage());
-                MainActivityKt.log(e.getMessage(), LogLevel.ERROR);
                 return newFixedLengthResponse(NanoHTTPD.Response.Status.INTERNAL_ERROR, MIME_PLAINTEXT, "");
             }
         }).orElse(newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, MIME_PLAINTEXT, ""));
@@ -241,7 +240,6 @@ public class DalvikHandler extends RouterNanoHTTPD.GeneralHandler {
         PackageInfo info = pm.getPackageArchiveInfo(file.getAbsolutePath(), PackageManager.GET_CONFIGURATIONS | PackageManager.GET_META_DATA);
         if (info != null && info.applicationInfo != null) {
             System.out.println(info.applicationInfo.metaData.toString());
-            MainActivityKt.log(info.applicationInfo.metaData.toString());
             String metaSourceClass = info.applicationInfo.metaData.getString(MANGA_PACKAGE + XX_METADATA_SOURCE_CLASS);
             if (metaSourceClass == null) {
                 return Optional.empty();
@@ -264,7 +262,6 @@ public class DalvikHandler extends RouterNanoHTTPD.GeneralHandler {
                     }
                 } catch (Exception e) {
                     System.err.println("Error loading " + sourceClass + ": " + e.getMessage());
-                    MainActivityKt.log("Error loading " + sourceClass + ": " + e.getMessage(), LogLevel.ERROR);
                 }
                 return null;
             }).filter(sources -> !sources.isEmpty()).map(sources -> (CatalogueSource) sources.get(0)).map(src -> {
@@ -310,7 +307,6 @@ public class DalvikHandler extends RouterNanoHTTPD.GeneralHandler {
                     }
                 } catch (Exception e) {
                     System.err.println("Error loading " + sourceClass + ": " + e.getMessage());
-                    MainActivityKt.log("Error loading " + sourceClass + ": " + e.getMessage(), LogLevel.ERROR);
                 }
                 return null;
             }).filter(sources -> !sources.isEmpty()).map(sources -> (AnimeCatalogueSource) sources.get(0)).map(src -> {
@@ -359,7 +355,7 @@ public class DalvikHandler extends RouterNanoHTTPD.GeneralHandler {
                     video.getSubtitleTracks().clear();
                     video.getSubtitleTracks().addAll(tracks);
                 } catch (UnsupportedOperationException exception) {
-                    MainActivityKt.log("Empty subtitle tracks", LogLevel.WARNING);
+                    System.err.println("Empty subtitle tracks");
                 }
             }
         }
